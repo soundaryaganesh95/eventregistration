@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Event Registration & Ticket Booking</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #f4f4f4;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+  }
+  .container {
+    background: #fff;
+    padding: 20px 30px;
+    border-radius: 10px;
+    width: 500px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.2);
+  }
+  h2 { text-align: center; margin-bottom: 20px; }
+  label { display: block; margin-top: 10px; }
+  input[type="text"], input[type="email"], input[type="tel"], input[type="date"] {
+    width: 100%;
+    padding: 8px;
+    margin-top: 5px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+  }
+  input:focus { border-color: #4CAF50; outline: none; box-shadow: 0 0 5px #4CAF50; }
+  .ticket-count {
+    display: flex;
+    align-items: center;
+    margin-top: 5px;
+  }
+  .ticket-count button {
+    width: 30px;
+    height: 30px;
+    font-size: 18px;
+    margin: 0 5px;
+  }
+  .total-price {
+    margin-top: 10px;
+    font-weight: bold;
+  }
+  button.submit-btn {
+    margin-top: 15px;
+    padding: 10px 15px;
+    border: none;
+    border-radius: 5px;
+    background: #4CAF50;
+    color: #fff;
+    cursor: pointer;
+  }
+  .booking-history {
+    margin-top: 20px;
+  }
+  .booking-item {
+    border-bottom: 1px solid #ddd;
+    padding: 10px 0;
+    position: relative;
+  }
+  .booking-item button {
+    position: absolute;
+    right: 0;
+    top: 10px;
+    background: red;
+    color: #fff;
+    border: none;
+    border-radius: 3px;
+    padding: 2px 5px;
+    cursor: pointer;
+  }
+  .error { color: red; font-size: 0.9em; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>Event Registration & Ticket Booking</h2>
+  <form id="bookingForm">
+    <label>Name:</label>
+    <input type="text" id="name" required>
+    <span class="error" id="nameError"></span>
+
+    <label>Email:</label>
+    <input type="email" id="email" required>
+    <span class="error" id="emailError"></span>
+
+    <label>Phone:</label>
+    <input type="tel" id="phone" required>
+    <span class="error" id="phoneError"></span>
+
+    <label>Event Date:</label>
+    <input type="date" id="eventDate" required>
+    <span class="error" id="dateError"></span>
+
+    <label>Ticket Type:</label>
+    <input type="radio" name="ticketType" value="Regular" checked> Regular (₹500)
+    <input type="radio" name="ticketType" value="VIP"> VIP (₹1000)
+    <input type="radio" name="ticketType" value="Student"> Student (₹300)
+
+    <label>Number of Tickets:</label>
+    <div class="ticket-count">
+      <button type="button" id="decrease">-</button>
+      <input type="number" id="ticketQty" value="1" min="1" style="width:50px;">
+      <button type="button" id="increase">+</button>
+    </div>
+
+    <div class="total-price">Total: ₹<span id="totalPrice">500</span></div>
+
+    <button type="submit" class="submit-btn">Book Tickets</button>
+  </form>
+
+  <div class="booking-history">
+    <h3>Booking History:</h3>
+    <div id="bookingList"></div>
+  </div>
+</div>
+
+<script>
+const form = document.getElementById("bookingForm");
+const ticketQty = document.getElementById("ticketQty");
+const increaseBtn = document.getElementById("increase");
+const decreaseBtn = document.getElementById("decrease");
+const totalPriceEl = document.getElementById("totalPrice");
+const bookingList = document.getElementById("bookingList");
+
+const ticketPrices = {Regular: 500, VIP: 1000, Student: 300};
+let bookingHistory = JSON.parse(localStorage.getItem("bookingHistory")) || {};
+let currentBooking = JSON.parse(sessionStorage.getItem("currentBooking")) || {};
+
+// Initialize form if sessionStorage has progress
+if (Object.keys(currentBooking).length) {
+  form.name.value = currentBooking.name || "";
+  form.email.value = currentBooking.email || "";
+  form.phone.value = currentBooking.phone || "";
+  form.eventDate.value = currentBooking.eventDate || "";
+  if (currentBooking.ticketType) {
+    document.querySelector(`input[name="ticketType"][value="${currentBooking.ticketType}"]`).checked = true;
+  }
+  ticketQty.value = currentBooking.ticketQty || 1;
+  updateTotal();
+}
+
+// Update total price
+function updateTotal() {
+  const type = document.querySelector('input[name="ticketType"]:checked').value;
+  const qty = parseInt(ticketQty.value);
+  totalPriceEl.textContent = ticketPrices[type] * qty;
+  saveProgress();
+}
+
+// Save current booking to sessionStorage
+function saveProgress() {
+  currentBooking = {
+    name: form.name.value,
+    email: form.email.value,
+    phone: form.phone.value,
+    eventDate: form.eventDate.value,
+    ticketType: document.querySelector('input[name="ticketType"]:checked').value,
+    ticketQty: parseInt(ticketQty.value)
+  };
+  sessionStorage.setItem("currentBooking", JSON.stringify(currentBooking));
+}
+
+// Handle ticket qty buttons
+increaseBtn.addEventListener("click", () => { ticketQty.value = parseInt(ticketQty.value) + 1; updateTotal(); });
+decreaseBtn.addEventListener("click", () => { if(ticketQty.value > 1) ticketQty.value = parseInt(ticketQty.value) - 1; updateTotal(); });
+ticketQty.addEventListener("input", updateTotal);
+
+// Ticket type change
+document.querySelectorAll('input[name="ticketType"]').forEach(radio => {
+  radio.addEventListener("change", updateTotal);
+});
+
+// Focus/blur highlighting & validation
+["name","email","phone","eventDate"].forEach(id => {
+  const input = document.getElementById(id);
+  input.addEventListener("focus", () => input.style.backgroundColor = "#e6ffe6");
+  input.addEventListener("blur", () => { 
+    input.style.backgroundColor = "";
+    validateField(id);
+  });
+});
+
+// Validation function
+function validateField(id) {
+  let valid = true;
+  const val = document.getElementById(id).value.trim();
+  const errorEl = document.getElementById(id + "Error");
+  errorEl.textContent = "";
+
+  if (id === "name" && !val) { errorEl.textContent="Name required"; valid=false; }
+  if (id === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) { errorEl.textContent="Invalid email"; valid=false; }
+  if (id === "phone" && !/^\d{10}$/.test(val)) { errorEl.textContent="Phone must be 10 digits"; valid=false; }
+  if (id === "eventDate" && !val) { errorEl.textContent="Select a date"; valid=false; }
+
+  return valid;
+}
+
+// Render booking history
+function renderHistory() {
+  bookingList.innerHTML = "";
+  Object.keys(bookingHistory).forEach(id => {
+    const b = bookingHistory[id];
+    const div = document.createElement("div");
+    div.className = "booking-item";
+    div.innerHTML = `
+      ${b.name} | ${b.email} | ${b.ticketType} x ${b.ticketQty} | ₹${b.total} | ${b.eventDate}
+      <button data-id="${id}">Delete</button>
+    `;
+    bookingList.appendChild(div);
+  });
+}
+
+// Submit form
+form.addEventListener("submit", e => {
+  e.preventDefault();
+  let valid = true;
+  ["name","email","phone","eventDate"].forEach(id => { if(!validateField(id)) valid=false; });
+  if(!valid) return;
+
+  const type = document.querySelector('input[name="ticketType"]:checked').value;
+  const qty = parseInt(ticketQty.value);
+  const total = ticketPrices[type] * qty;
+  const id = Date.now();
+
+  bookingHistory[id] = {
+    name: form.name.value.trim(),
+    email: form.email.value.trim(),
+    phone: form.phone.value.trim(),
+    eventDate: form.eventDate.value,
+    ticketType: type,
+    ticketQty: qty,
+    total
+  };
+  localStorage.setItem("bookingHistory", JSON.stringify(bookingHistory));
+  sessionStorage.removeItem("currentBooking");
+  form.reset();
+  ticketQty.value = 1;
+  updateTotal();
+  renderHistory();
+});
+
+// Event delegation for delete
+bookingList.addEventListener("click", e => {
+  if (e.target.tagName === "BUTTON") {
+    const id = e.target.dataset.id;
+    delete bookingHistory[id];
+    localStorage.setItem("bookingHistory", JSON.stringify(bookingHistory));
+    renderHistory();
+  }
+});
+
+// Initial render
+updateTotal();
+renderHistory();
+</script>
+</body>
+</html>
